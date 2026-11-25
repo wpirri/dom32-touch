@@ -36,15 +36,13 @@
 #include "system.h"
 #include "rtcc.h"
 
-/* Include de dom32-touch */
 #include "display/display.h"
 #include "display/touch.h"
 #include "misc/bitmap.h"
 #include "misc/boton.h"
-/* Include de dom32-touch */
 
 #define _DEBUG_MSG
-#define KEPP_ALIVE_TIMER 1000 /* dom32-touch */
+#define KEPP_ALIVE_TIMER 1000
 
 /* **** WiFi *************************************************************** */
 typedef enum
@@ -60,7 +58,7 @@ typedef enum
 enum_control_wifi_stm control_wifi_stm;
 unsigned int control_wifi_stm_delay;
 
-/* dom32-touch */
+/* **** Screen ************************************************************* */
 typedef enum
 {
     SCREEN_INIT = 0,
@@ -85,7 +83,7 @@ unsigned int control_screen_saver_count;
 char control_screen_filename[FILE_NAME_SIZE+1];
 unsigned int control_screen_number;
 unsigned int update_screen_timer_count;
-/* dom32-touch */
+/* **** Screen ************************************************************* */
 
 /* **** Control ************************************************************ */
 bool status_sd_ok;
@@ -102,7 +100,7 @@ unsigned int download_list_count;
 const char fecha_compilacion[] = __DATE__ " " __TIME__;
 const char version_compilador[] = __VERSION__;
 
-void DownloadFile(const char* filename, enum_control_screen_stm return_screen);	/* dom32-touch */
+void DownloadFile(const char* filename, enum_control_screen_stm return_screen);
 void ControlHostKeepAlive(void);
 void ControlFileFlags( void );
 void ProcesarDownloadList( void );
@@ -125,13 +123,13 @@ void ControlInit( bool sd_ok )
     control_wifi_stm_delay = 500;
     wifi_config_timer_count = 0;
     
-    /* dom32-touch */
+    /* **** Screen ********************************************************* */
     control_screen_stm = SCREEN_INIT;
     control_screen_stm_delay = 0;
     control_screen_number = 0;
     control_screen_saver_count = ((g_wifi_config.u.config.screen_saver_time)?g_wifi_config.u.config.screen_saver_time*100:6000);
     update_screen_timer_count = 0;
-    /* dom32-touch */
+    /* **** Screen ********************************************************* */
 
     save_config_timer_count = 1;
 }
@@ -164,16 +162,16 @@ void ControlTimer( void )
         if(control_signal_level) control_signal_level--;
     }
  
-    /* solo dom32-touch */
+    /* **** Screen ********************************************************* */
     if(control_screen_saver_count) control_screen_saver_count--;
     if(control_screen_stm_delay) control_screen_stm_delay--;
-    /* solo dom32-touch */
+    /* **** Screen ********************************************************* */
 
 }
 
 void ControlTask(void)
 {
-    char url[256];	/* solo dom32-touch */
+    char url[256];
     
     if(WiFiConectado())
     {
@@ -209,7 +207,7 @@ void ControlTask(void)
     {
         assinc_timer_flag = false;
         
-    	/* solo dom32-touch */
+    /* **** Screen ********************************************************* */
         if(update_screen_timer_count)
         {
             update_screen_timer_count--;
@@ -221,7 +219,7 @@ void ControlTask(void)
                 DownloadFile(url, SCREEN_SHOW_PAGE);
             }
         }
-    	/* solo dom32-touch */
+    /* **** Screen ********************************************************* */
 
         if(save_config_timer_count)
         {
@@ -238,11 +236,10 @@ void ControlTask(void)
             update_firmware_timer_count--;
             if(update_firmware_timer_count == 0)
             {
-            	/* dom32-touch */
                 control_screen_number = 0;
                 strcpy(control_screen_filename, HOME_SCREEN_CSV);
+
                 DownloadFile("/download/"FIRMWARE_FILENAME, SCREEN_SHOW_PAGE);
-                /* dom32-touch */
             }
         }
         
@@ -267,12 +264,11 @@ void ControlTask(void)
     if(filename_to_download[0])
     {
         LogMessage("[ControlTask] Download: [%s]", filename_to_download);
-		/* dom32-touch */
+
         control_screen_number = 0;
         strcpy(control_screen_filename, HOME_SCREEN_CSV);
-        DownloadFile(filename_to_download, SCREEN_SHOW_PAGE);
-		/* dom32-touch */
 
+        DownloadFile(filename_to_download, SCREEN_SHOW_PAGE);
         filename_to_download[0] = 0;
     }
     
@@ -289,7 +285,6 @@ void ControlSystemReset(int t)
     LogMessage("[ControlSystemReset] RESET en %i segundos", reset_timer_count/100);
 }
 
-/* dom32-touch */
 void DownloadFile(const char* filename, enum_control_screen_stm return_screen)
 {
     DisplayOff();
@@ -305,7 +300,6 @@ void DownloadFile(const char* filename, enum_control_screen_stm return_screen)
     
     control_screen_stm = return_screen;
 }
-/* dom32-touch */
 
 void ControlHostKeepAlive(void)
 {
@@ -463,20 +457,19 @@ void ProcessGeneralConfig(char* in)
         {
             update_firmware_timer_count = 100;
         }
-		/* solo dom32-touch */
         else if( !strcmp(s, "config"))
         {
             update_screen_timer_count = 100;
         }
-		/* solo dom32-touch */
     }
 
-	/* solo dom32-touch */
     if(HTTPGetFormData(in, "sct", s))
     {
         g_wifi_config.u.config.screen_saver_time = atoi(s);
         save_config_timer_count = 500;
     }
+
+    /* **** Screen ********************************************************* */
     if(HTTPGetFormData(in, "brillo-max", s))
     {
         g_wifi_config.u.config.brillo_max = atoi(s);
@@ -492,8 +485,7 @@ void ProcessGeneralConfig(char* in)
         g_wifi_config.u.config.brillo_min = atoi(s);
         save_config_timer_count = 500;
     }
-	/* solo dom32-touch */
-
+    /* **** Screen ********************************************************* */
     if(HTTPGetFormData(in, "time", s))
     {
         LogMessage("TIME: %s", s);
@@ -615,9 +607,17 @@ void Control_WiFi_Task(void)
             if(WiFiStart() == 0)
             {
                 /* Modo inicial del dispositivo */
-				/* dom32-touch */
+                /*
+                if(start_in_ap_mode)
+                {
+                    control_wifi_stm = WIFI_MODO_AP;
+                }
+                else
+                {
+                    control_wifi_stm = WIFI_MODO_ST;
+                }
+                */
                 control_wifi_stm = WIFI_MODO_ST;
-				/* dom32-touch */
             }
             else
             {
@@ -636,7 +636,16 @@ void Control_WiFi_Task(void)
             }
             break;
         case WIFI_MODO_AP_OK:
-
+        	/*
+            if(wifi_config_timer_count == 0)
+            {
+                control_wifi_stm = WIFI_MODO_ST;
+            }
+            if(WiFiStaConectado())
+            {
+                wifi_config_timer_count = 250;
+            }
+            */
             break;
         case WIFI_MODO_ST:
             if(WiFiSetMode(WIFI_MODE_ST) == 0)
@@ -663,7 +672,7 @@ void Control_WiFi_Task(void)
     }    
 }
 
-/* dom32-touch */
+/* **** Screen ************************************************************* */
 void BotonPressed(const char* cmd);
 void TouchTask( void );
 void ShowScreen(const char* filename);
@@ -866,9 +875,7 @@ void Control_Screen_Task( void )
             break;
     } /* switch */
 }
-/* dom32-touch */
 
-/* dom32-touch */
 void BotonPressed(const char* cmd)
 {
     LogMessage("[BotonPressed] CMD: %s", cmd);
@@ -947,9 +954,7 @@ void BotonPressed(const char* cmd)
         reset_timer_count = 100;
     }
 }
-/* dom32-touch */
 
-/* dom32-touch */
 void TouchTask( void )
 {
     static bool touch_pressed = false;
@@ -991,9 +996,7 @@ void TouchTask( void )
         }
     }
 }
-/* dom32-touch */
 
-/* dom32-touch */
 void ShowScreen(const char* filename)
 {
     FSFILE* f;
@@ -1107,5 +1110,3 @@ void ShowScreen(const char* filename)
 
     DisplayOn();
 }
-/* dom32-touch */
-
