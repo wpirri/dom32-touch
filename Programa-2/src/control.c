@@ -36,14 +36,17 @@
 #include "system.h"
 #include "rtcc.h"
 
+/* **** para Touch *************************************************** */
 #include "display/display.h"
 #include "display/touch.h"
 #include "misc/bitmap.h"
 #include "misc/boton.h"
+/* **** para Touch *************************************************** */
 
 #define _DEBUG_MSG
+#define KEEP_ALIVE_TIMER    1000   /* Para Touch */
 
-/* **** WiFi *************************************************************** */
+
 typedef enum
 {
     WIFI_INIT = 0,
@@ -51,18 +54,14 @@ typedef enum
     WIFI_MODO_AP_OK,
     WIFI_MODO_ST,
     WIFI_MODO_ST_OK,
-    WIFI_CONECTAR_A_HOST,
-    WIFI_CONECTADO_A_HOST,
-    WIFI_DESCONECTADO_DE_HOST,
-    WIFI_ERROR,
-    WIFI_ERROR_FATAL,
-    WIFI_ERROR_FATAL_LOOP
+    WIFI_MODO_ST_LOOP,
+    WIFI_ERROR
 } enum_control_wifi_stm;
 
 enum_control_wifi_stm control_wifi_stm;
 unsigned int control_wifi_stm_delay;
 
-/* **** Screen ************************************************************* */
+/* **** Solo para Touch *************************************************** */
 typedef enum
 {
     SCREEN_INIT = 0,
@@ -87,13 +86,11 @@ unsigned int control_screen_saver_count;
 char control_screen_filename[FILE_NAME_SIZE+1];
 unsigned int control_screen_number;
 unsigned int update_screen_timer_count;
-/* **** Screen ************************************************************* */
+/* **** Solo para Touch *************************************************** */
 
-/* **** Control ************************************************************ */
 bool status_sd_ok;
 bool assinc_timer_flag;
 unsigned int wifi_config_timer_count;
-unsigned int keep_alive_timer_count;
 unsigned int reset_timer_count;
 unsigned int update_firmware_timer_count;
 unsigned int save_config_timer_count;
@@ -102,8 +99,9 @@ char filename_to_download[256];
 unsigned int download_list_count;
 const char fecha_compilacion[] = __DATE__ " " __TIME__;
 const char version_compilador[] = __VERSION__;
+unsigned int g_check_signal_level_count;
 
-void DownloadFile(const char* filename, enum_control_screen_stm return_screen);
+void DownloadFile(const char* filename, enum_control_screen_stm return_screen); /* Para Touch */
 void ControlHostKeepAlive(void);
 void ControlFileFlags( void );
 void ProcesarDownloadList( void );
@@ -112,26 +110,25 @@ void ControlInit( bool sd_ok )
 {
     status_sd_ok = sd_ok;
     filename_to_download[0] = 0;
-    keep_alive_timer_count = 0;
     reset_timer_count = 0;
     update_firmware_timer_count = 0;
     save_config_timer_count = 0;
     assinc_timer_flag = false;
     control_file_flags = 6000;
     download_list_count = 0;
+    g_check_signal_level_count = 0;
     
-    /* **** WiFi *********************************************************** */
     control_wifi_stm = WIFI_INIT;
     control_wifi_stm_delay = 500;
     wifi_config_timer_count = 0;
     
-    /* **** Screen ********************************************************* */
+/* **** para Touch *************************************************** */
     control_screen_stm = SCREEN_INIT;
     control_screen_stm_delay = 0;
     control_screen_number = 0;
     control_screen_saver_count = ((g_wifi_config.u.config.screen_saver_time)?g_wifi_config.u.config.screen_saver_time*100:6000);
     update_screen_timer_count = 0;
-    /* **** Screen ********************************************************* */
+/* **** para Touch *************************************************** */
 
     save_config_timer_count = 1;
 }
@@ -156,24 +153,18 @@ void ControlTimer( void )
     
     if(control_wifi_stm_delay) control_wifi_stm_delay--;
     if(wifi_config_timer_count) wifi_config_timer_count--;
-    if(WiFiConectado() && keep_alive_timer_count) keep_alive_timer_count--;
     if(control_file_flags) control_file_flags--;
  
-    /* **** Screen ********************************************************* */
+/* **** Solo para Touch *************************************************** */
     if(control_screen_saver_count) control_screen_saver_count--;
     if(control_screen_stm_delay) control_screen_stm_delay--;
-    /* **** Screen ********************************************************* */
+/* **** Solo para Touch *************************************************** */
 
 }
 
 void ControlTask(void)
 {
-    char url[256];
-    
-    if(WiFiConectado() && keep_alive_timer_count == 0)
-    {
-        ControlHostKeepAlive();
-    }
+    char url[256]; /* Solo poara Screen */
     
     if(control_file_flags == 0)
     {
@@ -189,7 +180,7 @@ void ControlTask(void)
     {
         assinc_timer_flag = false;
         
-    /* **** Screen ********************************************************* */
+/* **** Solo para Touch *************************************************** */
         if(update_screen_timer_count)
         {
             update_screen_timer_count--;
@@ -201,7 +192,7 @@ void ControlTask(void)
                 DownloadFile(url, SCREEN_SHOW_PAGE);
             }
         }
-    /* **** Screen ********************************************************* */
+/* **** Solo para Touch *************************************************** */
 
         if(save_config_timer_count)
         {
@@ -218,10 +209,12 @@ void ControlTask(void)
             update_firmware_timer_count--;
             if(update_firmware_timer_count == 0)
             {
+/* **** Solo para Touch *************************************************** */
                 control_screen_number = 0;
                 strcpy(control_screen_filename, HOME_SCREEN_CSV);
+/* **** Solo para Touch *************************************************** */
 
-                DownloadFile("/download/"FIRMWARE_FILENAME, SCREEN_SHOW_PAGE);
+                DownloadFile("/download/"FIRMWARE_FILENAME, SCREEN_SHOW_PAGE); /* para Touch */
             }
         }
         
@@ -247,10 +240,12 @@ void ControlTask(void)
     {
         LogMessage("[ControlTask] Download: [%s]", filename_to_download);
 
+/* **** Solo para Touch *************************************************** */
         control_screen_number = 0;
         strcpy(control_screen_filename, HOME_SCREEN_CSV);
+/* **** Solo para Touch *************************************************** */
 
-        DownloadFile(filename_to_download, SCREEN_SHOW_PAGE);
+        DownloadFile(filename_to_download, SCREEN_SHOW_PAGE); /* para Touch */
         filename_to_download[0] = 0;
     }
     
@@ -267,8 +262,9 @@ void ControlSystemReset(int t)
     LogMessage("[ControlSystemReset] RESET en %i segundos", reset_timer_count/100);
 }
 
-void DownloadFile(const char* filename, enum_control_screen_stm return_screen)
+void DownloadFile(const char* filename, enum_control_screen_stm return_screen) /* para Touch */
 {
+/* **** Solo para Touch *************************************************** */
     DisplayOff();
     Clear(0);
     /* Imagen centrada */
@@ -278,9 +274,14 @@ void DownloadFile(const char* filename, enum_control_screen_stm return_screen)
     DisplayBrillo(g_wifi_config.u.config.brillo_max);
     DisplayOn();
 
+/* **** Solo para Touch *************************************************** */
+
     HttpDownload(filename);
     
+/* **** Solo para Touch *************************************************** */
     control_screen_stm = return_screen;
+/* **** Solo para Touch *************************************************** */
+
 }
 
 void ControlHostKeepAlive(void)
@@ -335,12 +336,6 @@ void ControlHostKeepAlive(void)
                     HttpConexionOk();
                     /* Busco configuraciones, comandos, etc */
                     ProcessGeneralConfig(data);
-                    keep_alive_timer_count = g_wifi_config.u.config.report;
-                    
-                    
-                    
-                    
-                    
                     return;
                 }
 #ifdef DEBUG_MSG
@@ -359,8 +354,6 @@ void ControlHostKeepAlive(void)
     }
 #endif
     HttpConexionError();
-    
-    keep_alive_timer_count = (g_wifi_config.u.config.report > 500)?500:g_wifi_config.u.config.report;
 }
 
 void ProcessGeneralConfig(char* in)
@@ -447,19 +440,22 @@ void ProcessGeneralConfig(char* in)
         {
             update_firmware_timer_count = 100;
         }
+/* **** Solo para Touch *************************************************** */
         else if( !strcmp(s, "config"))
         {
             update_screen_timer_count = 100;
         }
+/* **** Solo para Touch *************************************************** */
+
     }
 
+/* **** Solo para Touch *************************************************** */
     if(HTTPGetFormData(in, "sct", s))
     {
         g_wifi_config.u.config.screen_saver_time = atoi(s);
         save_config_timer_count = 500;
     }
 
-    /* **** Screen ********************************************************* */
     if(HTTPGetFormData(in, "brillo-max", s))
     {
         g_wifi_config.u.config.brillo_max = atoi(s);
@@ -475,7 +471,8 @@ void ProcessGeneralConfig(char* in)
         g_wifi_config.u.config.brillo_min = atoi(s);
         save_config_timer_count = 500;
     }
-    /* **** Screen ********************************************************* */
+/* **** Solo para Touch *************************************************** */
+
     if(HTTPGetFormData(in, "time", s))
     {
         LogMessage("TIME: %s", s);
@@ -584,7 +581,6 @@ void ProcesarDownloadList( void )
     }
 }
 
-/* **** WiFi *************************************************************** */
 void Control_WiFi_Task(void)
 {
     WiFiCheckUnsol();
@@ -597,8 +593,9 @@ void Control_WiFi_Task(void)
             if(WiFiStart() == 0)
             {
                 /* Modo inicial del dispositivo */
-                //control_wifi_stm = WIFI_MODO_AP;
+    /* **** Para Touch ********************************************* */
                 control_wifi_stm = WIFI_MODO_ST;
+    /* **** Para Touch ********************************************* */
             }
             else
             {
@@ -634,29 +631,28 @@ void Control_WiFi_Task(void)
             }
             else
             {
-                WiFiSwitchRouter();
                 control_wifi_stm_delay = 500;
                 control_wifi_stm = WIFI_MODO_ST;
             }
             break;
-        case WIFI_CONECTAR_A_HOST:
-            break;
-        case WIFI_CONECTADO_A_HOST:
-            break;
-        case WIFI_DESCONECTADO_DE_HOST:
+        case WIFI_MODO_ST_LOOP:
+            control_wifi_stm_delay = KEEP_ALIVE_TIMER;
+            if(++g_check_signal_level_count > 10)
+            {
+                g_check_signal_level_count = 0;
+                WiFiGetSignalLevel();
+            }
+            ControlHostKeepAlive();
             break;
         case WIFI_ERROR:
-            break;
-        case WIFI_ERROR_FATAL:
-            break;
-        case WIFI_ERROR_FATAL_LOOP:
-            break;
         default:
+            control_wifi_stm = WIFI_MODO_ST;
+            control_wifi_stm_delay = 500;
             break;
     }    
 }
 
-/* **** Screen ************************************************************* */
+/* **** Solo para Touch *************************************************** */
 void BotonPressed(const char* cmd);
 void TouchTask( void );
 void ShowScreen(const char* filename);
@@ -1093,3 +1089,4 @@ void ShowScreen(const char* filename)
 
     DisplayOn();
 }
+/* **** Solo para Touch *************************************************** */
