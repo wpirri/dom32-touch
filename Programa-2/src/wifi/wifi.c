@@ -1285,7 +1285,7 @@ int WiFiScan( void)
     if(g_wifi_config.u.config.wifi_ap1[0])
     {
         sprintf(cmd, "AT+CWLAP=\"%s\"", g_wifi_config.u.config.wifi_ap1);
-        if(WiFiCommand(cmd, "OK", 500) < 0)
+        if(WiFiCommand(cmd, "OK", 3000) < 0)
         {
             return (-1);
         }
@@ -1294,7 +1294,7 @@ int WiFiScan( void)
     if(g_wifi_config.u.config.wifi_ap2[0])
     {
         sprintf(cmd, "AT+CWLAP=\"%s\"", g_wifi_config.u.config.wifi_ap2);
-        if(WiFiCommand(cmd, "OK", 500) < 0)
+        if(WiFiCommand(cmd, "OK", 3000) < 0)
         {
             return (-1);
         }
